@@ -8,6 +8,7 @@ enum command { PUSH, POP, ADD, SUB, NEG, EQ, GT, LT, AND, OR, NOT, UNKNOWN }
 
 @Field static File outputFile = null
 @Field static int labelCounter = 0
+@Field static String currentFileName = ""
 
 static def HandleAdd()
 {
@@ -69,7 +70,7 @@ static def HandleEq()
     outputFile << "AM=M-1\n"
     outputFile << "D=M\n"
     outputFile << "A=A-1\n"
-    outputFile << "D=M-D\n"
+    outputFile << "D=M-D\n"   // D = x-y
     outputFile << "@${labelTrue}\n"
     outputFile << "D;JEQ\n"
     outputFile << "@SP\n"
@@ -77,6 +78,7 @@ static def HandleEq()
     outputFile << "M=0\n"
     outputFile << "@${labelEnd}\n"
     outputFile << "0;JMP\n"
+
     outputFile << "(${labelTrue})\n"
     outputFile << "@SP\n"
     outputFile << "A=M-1\n"
@@ -134,14 +136,164 @@ static def HandleLt()
     outputFile << "(${labelEnd})\n"
 }
 
+static def PushDToStack()
+{
+    outputFile << "@SP\n"
+    outputFile << "A=M\n"
+    outputFile << "M=D\n"
+    outputFile << "@SP\n"
+    outputFile << "M=M+1\n"
+}
+
+static def nextcode_PUSH(String baseSymbol, int index)
+{
+    outputFile << "@${baseSymbol}\n"
+    outputFile << "D=M\n"
+    outputFile << "@${index}\n"
+    outputFile << "A=D+A\n"
+    outputFile << "D=M\n"
+    PushDToStack()
+}
+
+static def nextcode_POP(String baseSymbol, int index)
+{
+    outputFile << "@${baseSymbol}\n"
+    outputFile << "D=M\n"
+    outputFile << "@${index}\n"
+    outputFile << "D=D+A\n"
+    outputFile << "@R13\n"
+    outputFile << "M=D\n"
+    outputFile << "@SP\n"
+    outputFile << "AM=M-1\n"
+    outputFile << "D=M\n"
+    outputFile << "@R13\n"
+    outputFile << "A=M\n"
+    outputFile << "M=D\n"
+}
+
+static def HandlePush(String segment, int index)
+{
+    switch (segment)
+    {
+        case "constant":
+            outputFile << "@${index}\n"
+            outputFile << "D=A\n"
+            PushDToStack()
+            break
+
+        case "local":
+            nextcode_PUSH("LCL", index)
+            break
+
+        case "argument":
+            nextcode_PUSH("ARG", index)
+            break
+
+        case "this":
+            nextcode_PUSH("THIS", index)
+            break
+
+        case "that":
+            nextcode_PUSH("THAT", index)
+            break
+
+        case "temp":
+            outputFile << "@${5 + index}\n"
+            outputFile << "D=M\n"
+            PushDToStack()
+            break
+
+        case "pointer":
+            if (index == 0)
+                outputFile << "@THIS\n"
+            else if (index == 1)
+                outputFile << "@THAT\n"
+            else
+                throw new RuntimeException("pointer index must be 0 or 1")
+
+            outputFile << "D=M\n"
+            PushDToStack()
+            break
+
+        case "static":
+            outputFile << "@${currentFileName}.${index}\n"
+            outputFile << "D=M\n"
+            PushDToStack()
+            break
+
+        default:
+            throw new RuntimeException("Unknown push segment: ${segment}")
+    }
+}
+
+static def HandlePop(String segment, int index)
+{
+    switch (segment)
+    {
+        case "local":
+            nextcode_POP("LCL", index)
+            break
+
+        case "argument":
+            nextcode_POP("ARG", index)
+            break
+
+        case "this":
+            nextcode_POP("THIS", index)
+            break
+
+        case "that":
+            nextcode_POP("THAT", index)
+            break
+
+        case "temp":
+            outputFile << "@SP\n"
+            outputFile << "AM=M-1\n"
+            outputFile << "D=M\n"
+            outputFile << "@${5 + index}\n"
+            outputFile << "M=D\n"
+            break
+
+        case "pointer":
+            outputFile << "@SP\n"
+            outputFile << "AM=M-1\n"
+            outputFile << "D=M\n"
+
+            if (index == 0)
+                outputFile << "@THIS\n"
+            else if (index == 1)
+                outputFile << "@THAT\n"
+            else
+                throw new RuntimeException("pointer index must be 0 or 1")
+
+            outputFile << "M=D\n"
+            break
+
+        case "static":
+            outputFile << "@SP\n"
+            outputFile << "AM=M-1\n"
+            outputFile << "D=M\n"
+            outputFile << "@${currentFileName}.${index}\n"
+            outputFile << "M=D\n"
+            break
+
+        case "constant":
+            throw new RuntimeException("Cannot pop to constant segment")
+
+        default:
+            throw new RuntimeException("Unknown pop segment: ${segment}")
+    }
+}
+
 static def func(File inputFile)
 {
-    outputFile << inputFile.name << "\n"
+    currentFileName = inputFile.name[0..inputFile.name.lastIndexOf('.') - 1]
+    outputFile << "// ${inputFile.name}\n"
 
     inputFile.eachLine { line ->
 
-        line = line.trim()
-        if(line == "" || line.startsWith("//"))
+        line = line.split("//")[0].trim()
+        if(line == "")
             return
 
         def parts = line.split()
@@ -153,6 +305,14 @@ static def func(File inputFile)
 
         switch (cmdreal)
         {
+            case command.PUSH:
+                HandlePush(a, b as int)
+                break
+
+            case command.POP:
+                HandlePop(a, b as int)
+                break
+
             case command.ADD:
                 HandleAdd()
                 break
@@ -200,6 +360,8 @@ static public void main(String[] args)
 {
     String pathString = args[0]
     outputFile = new File(pathString, "Tar1.asm")
+    outputFile.text = ""
+
     def myFolder = new File(pathString)
 
     myFolder.eachFile { file ->
