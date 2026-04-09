@@ -82,3 +82,33 @@ $$$ SELL flour$$$
 11.100000143051147
 TOTAL BUY: 105.5
 TOTAL SELL: 896.60004
+InputA.vm
+### BUY bread###
+13.5
+### BUY cheese###
+10.600000381469727
+$$$ SELL cheese$$$
+85.49999713897705
+### BUY milk###
+24.799999237060547
+$$$ SELL chocolate$$$
+71.39999866485596
+### BUY milk###
+22.40000033378601
+$$$ SELL chocolate$$$
+11.0
+InputB.vm
+### BUY chocolate###
+12.5
+$$$ SELL eggs$$$
+621.0000228881836
+### BUY cheese###
+10.600000381469727
+$$$ SELL sugar$$$
+82.5
+$$$ SELL flour$$$
+25.19999933242798
+### BUY milk###
+11.100000143051147
+TOTAL BUY: 105.5
+TOTAL SELL: 896.60004
