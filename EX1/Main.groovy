@@ -359,13 +359,17 @@ static def func(File inputFile)
 static public void main(String[] args)
 {
     String pathString = args[0]
-    outputFile = new File(pathString, "Tar1.asm")
-    outputFile.text = ""
 
     def myFolder = new File(pathString)
 
     myFolder.eachFile { file ->
         if (file.name.endsWith(".vm"))
+        {
+            def outputName = file.name.replaceAll(/\.vm$/, ".asm")
+            outputFile = new File(pathString, outputName)
+            outputFile.text = ""
             func(file)
+
+        }
     }
 }
