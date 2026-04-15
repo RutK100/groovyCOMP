@@ -4,7 +4,7 @@
 
 import groovy.transform.Field
 
-enum command { PUSH, POP, ADD, SUB, NEG, EQ, GT, LT, AND, OR, NOT, UNKNOWN }
+enum command { PUSH, POP, ADD, SUB, NEG, EQ, GT, LT, AND, OR, NOT, UNKNOWN, ABS_SUB }
 
 @Field static File outputFile = null
 @Field static int labelCounter = 0
@@ -143,6 +143,29 @@ static def PushDToStack()
     outputFile << "M=D\n"
     outputFile << "@SP\n"
     outputFile << "M=M+1\n"
+}
+
+//בחינה על תרגיל 1
+static def HandleAbs_sub()
+{
+    def labelPos = "ABS_SUB_POS${labelCounter}"
+    def labelEnd = "ABS_SUB_END${labelCounter}"
+    labelCounter++
+
+    outputFile << "@SP\n"
+    outputFile << "AM=M-1\n"
+    outputFile << "D=M\n"
+    outputFile << "A=A-1\n"
+    outputFile << "M=M-D\n"
+
+    outputFile << "@${labelPos}\n"
+    outputFile << "D;JGE\n"
+    outputFile << "D=-D\n"
+    outputFile << "(${labelPos})\n"
+    outputFile << "@SP\n"
+    outputFile << "A=M-1\n"
+    outputFile << "M=D\n"
+    outputFile << "(${labelEnd})\n"
 }
 
 static def nextcode_PUSH(String baseSymbol, int index)
@@ -349,6 +372,9 @@ static def func(File inputFile)
                 HandleNot()
                 break
 
+            case command.ABS_SUB:
+                HandleAbs_sub()
+                break
             default:
                 println "Unknown command: $cmd"
                 break
