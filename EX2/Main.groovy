@@ -314,22 +314,47 @@ static def HandleLabel(String namefile, String a)
     outputFile << "($totalLabelName)\n"
 }
 
-static def HandleGoto(String a)
+static def HandleGoto(String namefile, String a)
 {
-    outputFile << "@a\n"
-    outputFile << "0;JMP"
+    String totalLabelName = "$namefile.$a"
+    outputFile << "@${totalLabelName}\n"
+    outputFile << "0;JMP\n"
+
 }
 
 static def HandleIF_GOTO()
 {
-    outputFile << "@SP"
+    outputFile << "@SP\n"
     outputFile << "AM=M-1"
     outputFile << "D=M"
     outputFile << "D;JME"
 }
 
-static def HandleFUNCTION()
+static def HandleFUNCTION(String namefile,String a, int size)
 {
+    HandleLabel(namefile, a)
+    for (int i=size; i>0; size--)
+        HandlePush("constant",0)
+}
+
+static def HandleRETURN()
+{
+
+    """
+1. לקחת את הערך שהפונקציה מחזירה.
+2. לשים אותו במקום של argument 0 של הפונקציה הנוכחית.
+3. להזיז את SP למקום הנכון.
+4. לשחזר THAT, THIS, ARG, LCL.
+5. לקפוץ ל־return address.
+"""
+    outputFile << "pop argument 0\n"
+    outputFile << "@SP\n"
+    for (int i=size; i>0; size--)
+        HandlePush("constant",0)
+    outputFile <<
+
+
+
 
 }
 
