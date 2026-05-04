@@ -4,7 +4,7 @@
 
 import groovy.transform.Field
 
-enum command { PUSH, POP, ADD, SUB, NEG, EQ, GT, LT, AND, OR, NOT, UNKNOWN, ABS_SUB }
+enum command { PUSH, POP, ADD, SUB, NEG, EQ, GT, LT, AND, OR, NOT, UNKNOWN, ABS_SUB,LABEL, GOTO, IF_GOTO, FUNCTION,RETURN,CALL }
 
 @Field static File outputFile = null
 @Field static int labelCounter = 0
@@ -308,7 +308,32 @@ static def HandlePop(String segment, int index)
     }
 }
 
-static def func(File inputFile)
+static def HandleLabel(String namefile, String a)
+{
+    String totalLabelName = "$namefile.$a"
+    outputFile << "($totalLabelName)\n"
+}
+
+static def HandleGoto(String a)
+{
+    outputFile << "@a\n"
+    outputFile << "0;JMP"
+}
+
+static def HandleIF_GOTO()
+{
+    outputFile << "@SP"
+    outputFile << "AM=M-1"
+    outputFile << "D=M"
+    outputFile << "D;JME"
+}
+
+static def HandleFUNCTION()
+{
+
+}
+
+static def func(File inputFile, String namefile)
 {
     currentFileName = inputFile.name[0..inputFile.name.lastIndexOf('.') - 1]
     outputFile << "// ${inputFile.name}\n"
@@ -378,6 +403,9 @@ static def func(File inputFile)
             default:
                 println "Unknown command: $cmd"
                 break
+            case command.LABEL:
+                HandleLabel(namefile,a)
+
         }
     }
 }
@@ -401,7 +429,8 @@ static public void main(String[] args)
                 }
             flag=true
             outputFile.append("\n// --- Translation of ${file.name} ---\n")
-            outputFile.append(func(file))
+            String namef = file.name.replace(".vm","")
+            outputFile.append(func(file,namef))
         }
     }
 }
