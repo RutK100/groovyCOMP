@@ -1,0 +1,107 @@
+class Main {
+
+    function void main() {
+
+        var Flower;
+        var TrafficLight;
+
+        var int choice;        // 0 לפני בחירה, 1=Diamond, 2=TrafficLight
+        var int moves;         // מונה תזוזות
+        var int transforms;    // מונה סיבובים
+        var int key;           // קוד ה-ASCII של המקש הנוכחי
+        var boolean running;   // דגל לסיום הלולאה הראשית
+
+        // --- אתחול ---
+        let moves = 0;
+        let transforms = 0;
+        let choice = 0;
+        let running = true;
+
+        // --- תפריט בחירה ---
+        do Output.printString("Choose a shape:");
+        do Output.println();
+        do Output.printString("Press A for a Flower");
+        do Output.println();
+        do Output.printString("Press B for a Traffic Light");
+        do Output.println();
+
+        while (choice = 0)
+         {
+            let key = Keyboard.keyPressed();
+            if (key = 65) { let choice = 1; }   // 'A' = ASCII 65
+            if (key = 66) { let choice = 2; }   // 'B' = ASCII 66
+        }
+
+        while (~(Keyboard.keyPressed() = 0)) {}
+
+        // --- מסך משחק ---
+        do Screen.clearScreen();
+        do Output.moveCursor(0, 0);
+        do Output.printString("Arrows=move  R=rotate  E=enlarge  S=shrink  Q=quit");
+
+        // --- יצירת הצורה הנבחרת ---
+        if (choice = 1) {
+            let flo = Flower.new(256, 128, 6);
+        }
+        else {
+            let light = TrafficLight.new(256, 128, 6);
+        }
+
+        // --- לולאת המשחק הראשית ---
+        while (running) {
+            let key = Keyboard.keyPressed();
+
+            if (~(key = 0)) {
+                if (key = 81) { let running = false; }    // 'Q' = יציאה
+
+
+                if (choice = 1) {
+                    if (key = 130) { if (flo.moveLeft())  { let moves = moves + 1; } }
+                    if (key = 131) { if (flo.moveUp())    { let moves = moves + 1; } }
+                    if (key = 132) { if (flo.moveRight()) { let moves = moves + 1; } }
+                    if (key = 133) { if (flo.moveDown())  { let moves = moves + 1; } }
+                    if (key = 82)  { if (flo.rotate())    { let transforms = transforms + 1; } }
+                    if (key = 69)  { if (flo.enlarge())   { let transforms = transforms + 1; } }
+                    if (key = 83)  { if (flo.shrink())    { let transforms = transforms + 1; } }
+                }
+                else {
+                    if (key = 130) { if (light.moveLeft())  { let moves = moves + 1; } }
+                    if (key = 131) { if (light.moveUp())    { let moves = moves + 1; } }
+                    if (key = 132) { if (light.moveRight()) { let moves = moves + 1; } }
+                    if (key = 133) { if (light.moveDown())  { let moves = moves + 1; } }
+                    if (key = 82)  { if (light.rotate())    { let transforms = transforms + 1; } }
+                    if (key = 69)  { if (light.enlarge())   { let transforms = transforms + 1; } }
+                    if (key = 83)  { if (light.shrink())    { let transforms = transforms + 1; } }
+                }
+
+                // המתנה לשחרור: לחיצה אחת = פעולה אחת.
+                while (~(Keyboard.keyPressed() = 0)) {}
+            }
+        }
+
+        // --- מסך סיכום ---
+        do Screen.clearScreen();
+        do Output.moveCursor(0, 0);
+        do Output.printString("=== Summary ===");
+        do Output.println();
+        do Output.printString("Selected shape: ");
+        if (choice = 1) { do Output.printString("Flower (A)"); }
+        else            { do Output.printString("Traffic Light (B)"); }
+        do Output.println();
+        do Output.printString("Moves: ");
+        do Output.printInt(moves);
+        do Output.println();
+        do Output.printString("Transformations: ");
+        do Output.printInt(transforms);
+        do Output.println();
+        do Output.printString("Total actions: ");
+        do Output.printInt(moves + transforms);
+        do Output.println();
+
+         // --- שחרור זיכרון ---
+        if (choice = 1) { do flo.dispose(); }
+        else            { do light.dispose(); }
+
+        return;
+    }
+}
