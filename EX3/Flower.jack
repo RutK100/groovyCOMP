@@ -1,0 +1,159 @@
+class Flower
+{
+
+    field int x, y;          // מרכז הפרח (לא של הגבעול)
+    field int size;          // היחידה הבסיסית: גם רדיוס כל עלה וגם רדיוס המרכז
+    field int orientation;   // 0=גבעול למטה, 1=שמאל, 2=למעלה, 3=ימין
+
+    constructor Flower new(int cx, int cy, int s)
+    {
+        let x = cx;
+        let y = cy;
+        let size = s;
+        let orientation = 0;
+        do draw();
+        return this;
+    }
+
+    // המרחק המקסימלי מהמרכז לכל קצה של הציור (כולל הגבעול).
+    method int bound() { return 6 * size; }
+
+
+    method void erase()
+    {
+        var int b;
+        let b = bound() + 1;
+        do Screen.setColor(false);
+        do Screen.drawRectangle(x - b, y - b, x + b, y + b);
+        return;
+    }
+
+    method void draw()
+    {
+        var int dx, dy;     // כיוון הגבעול
+
+        do Screen.setColor(true);
+
+        // 4 עלי-כותרת — עיגולים מלאים ברדיוס size, במרחק 2*size מהמרכז.
+        do Screen.drawCircle(x,              y - (2 * size), size);   // צפון
+        do Screen.drawCircle(x,              y + (2 * size), size);   // דרום
+        do Screen.drawCircle(x - (2 * size), y,              size);   // מערב
+        do Screen.drawCircle(x + (2 * size), y,              size);   // מזרח
+
+        // מרכז הפרח — מצויר אחרי העלים, מכסה את החפיפות איתם.
+        do Screen.drawCircle(x, y, size);
+
+        // כיוון הגבעול לפי orientation. שים לב: ב-Jack מותר unary minus.
+        let dx = 0;
+        let dy = 1;
+        if (orientation = 1) { let dx = -1; let dy = 0;  }
+        if (orientation = 2) { let dx = 0;  let dy = -1; }
+        if (orientation = 3) { let dx = 1;  let dy = 0;  }
+
+        // גבעול: קו מקצה ראש הפרח (3*size מהמרכז) עד 6*size מהמרכז.
+        // הכפלה משמאל לימין: (3*size)*dx = ±3*size או 0.
+        do Screen.drawLine(
+            x + ((3 * size) * dx), y + ((3 * size) * dy),
+            x + ((6 * size) * dx), y + ((6 * size) * dy)
+        );
+        return;
+    }
+
+    // --- תזוזה (5 פיקסלים לכל לחיצה) ---
+    method boolean moveLeft() {
+        if ((x - bound()) > 5) {
+            do erase();
+            let x = x - 5;
+            do draw();
+            return true;
+        }
+        return false;
+    }
+
+    method boolean moveRight()
+    {
+        if (((x + bound()) + 5) < 512)
+         {
+            do erase();
+            let x = x + 5;
+            do draw();
+            return true;
+        }
+        return false;
+    }
+
+    method boolean moveUp()
+     {
+        if ((y - bound()) > 5)
+        {
+            do erase();
+            let y = y - 5;
+            do draw();
+            return true;
+        }
+        return false;
+    }
+
+    method boolean moveDown()
+    {
+        if (((y + bound()) + 5) < 256)
+        {
+            do erase();
+            let y = y + 5;
+            do draw();
+            return true;
+        }
+        return false;
+    }
+
+    // --- סיבוב: משנה את כיוון הגבעול ב-90° ---
+    // החסם אחיד לכל orientation, לכן אין צורך ב-clamp של המיקום אחרי סיבוב.
+    method boolean rotate()
+    {
+        do erase();
+        let orientation = orientation + 1;
+        if (orientation > 3) { let orientation = 0; }
+        do draw();
+        return true;
+    }
+
+    method boolean enlarge()
+    {
+        var int newSize, newBound;
+        let newSize = size + 1;
+        let newBound = 6 * newSize;
+        // גבול עליון על הגודל (כדי שלא יחרוג מהמסך אפילו במרכז) + בדיקה שיש מקום.
+        if (newSize < 11)
+         {
+            if (((x - newBound) > 0) & (((x + newBound) + 1) < 512))
+            {
+                if (((y - newBound) > 0) & (((y + newBound) + 1) < 256))
+                {
+                    do erase();
+                    let size = newSize;
+                    do draw();
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    method boolean shrink()
+    {
+        if (size > 3)
+         {
+            do erase();
+            let size = size - 1;
+            do draw();
+            return true;
+        }
+        return false;
+    }
+
+    method void dispose()
+     {
+        do Memory.deAlloc(this);
+        return;
+    }
+}

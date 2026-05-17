@@ -2,8 +2,8 @@ class Main {
 
     function void main() {
 
-        var Flower;
-        var TrafficLight;
+        var Flower flo;
+        var Traffic light;
 
         var int choice;        // 0 לפני בחירה, 1=Diamond, 2=TrafficLight
         var int moves;         // מונה תזוזות

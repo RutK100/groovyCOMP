@@ -510,36 +510,62 @@ static def func(File inputFile, String namefile)
     }
 }
 
-static public void main(String[] args)
+
+
+
+if (args.length == 0)
 {
-    if (args.length == 0) return
-    String pathString = args[0]
-
-    def myFolder = new File(pathString)
-    boolean flag=false
-
-    myFolder.eachFile { file ->
-        if (file.name.endsWith(".vm"))
-        {
-            if(!flag)
-            {
-                //בפעם הראשונה יצירת קובץ היעד
-                outputFile = new File(pathString, "$myFolder.name"+".asm")
-                writeBootstrap()
-                outputFile.text = writeBootstrap()
-
-            }
-            flag=true
-            outputFile.append("\n// --- Translation of ${file.name} ---\n")
-            String namef = file.name.replace(".vm","")
-            func(file,namef)
-        }
-    }
+    println "No folder path was given"
+    return
 }
 
+String pathString = args[0]
+File myFolder = new File(pathString)
+
+println "Input folder: ${myFolder.absolutePath}"
+
+if (!myFolder.exists() || !myFolder.isDirectory())
+{
+    println "ERROR: path is not a folder"
+    return
+}
+
+def vmFiles = myFolder.listFiles().findAll { file ->
+    file.name.endsWith(".vm")
+}
+
+println "VM files found: ${vmFiles.size()}"
+vmFiles.each { file ->
+    println "Found: ${file.name}"
+}
+
+if (vmFiles.size() == 0)
+{
+    println "ERROR: no .vm files in this folder"
+    return
+}
+
+outputFile = new File(myFolder, "${myFolder.name}.asm")
+outputFile.text = ""
+
+boolean needBootstrap = vmFiles.any { it.name == "Sys.vm" }
+
+if (needBootstrap) {
+    writeBootstrap()
+}
+
+
+vmFiles.each { file ->
+    outputFile << "\n// --- Translation of ${file.name} ---\n"
+    String namef = file.name.replace(".vm", "")
+    func(file, namef)
+}
+
+println "Created asm file: ${outputFile.absolutePath}"
+println "Output size: ${outputFile.length()} bytes"
 static void writeBootstrap() {
     // אתחול ה-SP ל-256
-    outputFile.text = """
+    outputFile << """
 @256
 D=A
 @SP

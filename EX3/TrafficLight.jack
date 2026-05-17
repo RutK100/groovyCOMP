@@ -1,0 +1,224 @@
+// =============================================================================
+// TrafficLight.jack — רמזור: מלבן (גוף) עם שלוש "נורות" עיגוליות.
+// הנורה הראשונה (p1) דולקת (עיגול מלא), השאר כבויות (טבעת בלבד).
+// פעולת "סיבוב" מסובבת את כל הרמזור פיזית ב-90° בכל לחיצה: הגוף מתחלף
+// בין כיוון אנכי לאופקי, והנורה הדולקת זזה עם הגוף.
+//
+// מושג נוסף בשפת Jack שמופיע כאן בולט: מתודות שמחזירות int, וקריאה
+// להן בתוך ביטויים. ב-Jack כל subroutine שמחזירה ערך יכולה לשמש כ-term
+// בביטוי, בדיוק כמו משתנה רגיל: `if ((x + bw()) < 512)`.
+// =============================================================================
+
+class TrafficLight {
+
+    field int x, y;          // מרכז הגוף
+    field int size;          // רדיוס של כל נורה (יחידת קנה-המידה של הרמזור)
+    field int orientation;   // 0=אנכי-עליון דולק, 1=אופקי-ימני, 2=אנכי-תחתון, 3=אופקי-שמאלי
+
+    constructor TrafficLight new(int cx, int cy, int s) {
+        let x = cx;
+        let y = cy;
+        let size = s;
+        let orientation = 0;
+        do draw();
+        return this;
+    }
+
+    // --- מתודות שמחזירות int ---
+    // bw() = body half-width, bh() = body half-height.
+    // הגוף הוא מלבן מוארך. אנכי (orientations 0,2): צר וגבוה.
+    // אופקי (1,3): רחב ונמוך. המתודות האלה מחזירות את החצי-מימדים
+    // לכיוון הנוכחי, ושאר הקוד פשוט קורא להן בכל מקום צורך.
+    method int bw() {
+        if ((orientation = 0) | (orientation = 2)) {
+            return size + 2;            // אנכי: רוחב קטן
+        }
+        return (4 * size) + 1;          // אופקי: רוחב גדול
+    }
+
+    method int bh() {
+        if ((orientation = 0) | (orientation = 2)) {
+            return (4 * size) + 1;      // אנכי: גובה גדול
+        }
+        return size + 2;                // אופקי: גובה קטן
+    }
+
+    // --- מחיקה ע"י ניקוי תיבה תוחמת ---
+    // למה לא דרך paint(false) כמו ביהלום? כי נורה כבויה היא טבעת:
+    // עיגול שחור גדול עם עיגול לבן קטן בפנים. אם ננסה "להפוך" את הצבעים
+    // במחיקה, נצייר עיגול לבן (טוב) ואז עיגול שחור קטן בפנים (כתם שייוותר!).
+    // לכן עדיף פשוט לנקות את כל המלבן התוחם ולצייר מחדש כשצריך.
+    method void erase() {
+        var int hw, hh;
+        let hw = bw() + 1;              // +1 שוליים לבטחון
+        let hh = bh() + 1;
+        do Screen.setColor(false);
+        do Screen.drawRectangle(x - hw, y - hh, x + hw, y + hh);
+        return;
+    }
+
+    method void draw() {
+        var int hw, hh, offset;
+        var int p1x, p1y, p2x, p2y, p3x, p3y;
+
+        let hw = bw();
+        let hh = bh();
+        let offset = 3 * size;          // מרחק ממרכז הגוף לכל נורה קצה
+
+        // נורה אמצעית (p2) תמיד במרכז.
+        let p2x = x;
+        let p2y = y;
+
+        // p1 (דולקת) ו-p3 (כבויה השנייה) נעות עם orientation.
+        // מאחר שהגוף סובב פיזית, גם הנורות סובבות איתו.
+        if (orientation = 0) {                          // אנכי, p1 למעלה
+            let p1x = x;          let p1y = y - offset;
+            let p3x = x;          let p3y = y + offset;
+        }
+        if (orientation = 1) {                          // אופקי, p1 בימין
+            let p1x = x + offset; let p1y = y;
+            let p3x = x - offset; let p3y = y;
+        }
+        if (orientation = 2) {                          // אנכי, p1 למטה
+            let p1x = x;          let p1y = y + offset;
+            let p3x = x;          let p3y = y - offset;
+        }
+        if (orientation = 3) {                          // אופקי, p1 בשמאל
+            let p1x = x - offset; let p1y = y;
+            let p3x = x + offset; let p3y = y;
+        }
+
+        // מסגרת הגוף — ארבעה קווים סביב המלבן.
+        do Screen.setColor(true);
+        do Screen.drawLine(x - hw, y - hh, x + hw, y - hh);
+        do Screen.drawLine(x + hw, y - hh, x + hw, y + hh);
+        do Screen.drawLine(x + hw, y + hh, x - hw, y + hh);
+        do Screen.drawLine(x - hw, y + hh, x - hw, y - hh);
+
+        // שלוש הנורות: p1 דולקת (true), p2 ו-p3 כבויות (false).
+        do drawLight(p1x, p1y, true);
+        do drawLight(p2x, p2y, false);
+        do drawLight(p3x, p3y, false);
+        return;
+    }
+
+    // עיגול מלא לנורה דולקת, או טבעת בעובי 1 לנורה כבויה.
+    // ה"טבעת" נוצרת ע"י ציור עיגול שחור ואז עיגול לבן קטן ב-1 בפנים.
+    method void drawLight(int cx, int cy, boolean on) {
+        do Screen.setColor(true);
+        do Screen.drawCircle(cx, cy, size);
+        if (~on) {                              // אם הנורה כבויה
+            if (size > 1) {
+                do Screen.setColor(false);
+                do Screen.drawCircle(cx, cy, size - 1);   // מנקה את הפנים
+            }
+        }
+        return;
+    }
+
+    // --- תזוזה ---
+    // שים לב שבביטוי `(x - bw())` הקריאה למתודה bw() היא term בביטוי.
+    // ב-Jack subroutine שמחזירה ערך משמשת בדיוק כמו משתנה.
+    method boolean moveLeft() {
+        if ((x - bw()) > 5) {
+            do erase();
+            let x = x - 5;
+            do draw();
+            return true;
+        }
+        return false;
+    }
+
+    method boolean moveRight() {
+        if (((x + bw()) + 5) < 512) {
+            do erase();
+            let x = x + 5;
+            do draw();
+            return true;
+        }
+        return false;
+    }
+
+    method boolean moveUp() {
+        if ((y - bh()) > 5) {
+            do erase();
+            let y = y - 5;
+            do draw();
+            return true;
+        }
+        return false;
+    }
+
+    method boolean moveDown() {
+        if (((y + bh()) + 5) < 256) {
+            do erase();
+            let y = y + 5;
+            do draw();
+            return true;
+        }
+        return false;
+    }
+
+    // --- סיבוב פיזי של כל הרמזור ב-90° ---
+    // bw/bh תלויים ב-orientation, אז סדר הפעולות חשוב:
+    //   1. מוחקים בכיוון הישן  (bw/bh עוד מחזירים ערכים "ישנים")
+    //   2. משנים orientation
+    //   3. אם המיקום החדש חורג מהמסך — מתאימים אותו (clamp)
+    //   4. מציירים בכיוון החדש (bw/bh כבר עם ערכים חדשים)
+    method boolean rotate() {
+        do erase();
+        let orientation = orientation + 1;
+        if (orientation > 3) { let orientation = 0; }
+        // אחרי החלפת אנכי↔אופקי המידות התחלפו, אז יתכן חריגה ממסך —
+        // מתאימים את המיקום (לא מסרבים לסובב).
+        if (((x + bw()) + 1) > 511) { let x = 510 - bw(); }
+        if ((x - bw()) < 1)         { let x = bw() + 1; }
+        if (((y + bh()) + 1) > 255) { let y = 254 - bh(); }
+        if ((y - bh()) < 1)         { let y = bh() + 1; }
+        do draw();
+        return true;
+    }
+
+    method boolean enlarge() {
+        var int newSize, newShort, newLong, newHw, newHh;
+        let newSize = size + 1;
+        let newShort = newSize + 2;
+        let newLong = (4 * newSize) + 1;
+        // הגוף החדש תלוי באוריינטציה הנוכחית — אנו מחשבים מראש מה
+        // יהיו ה-bw/bh אחרי ההגדלה, כדי לבדוק אם נשארים בתוך המסך.
+        if ((orientation = 0) | (orientation = 2)) {
+            let newHw = newShort;
+            let newHh = newLong;
+        }
+        else {
+            let newHw = newLong;
+            let newHh = newShort;
+        }
+        if (newSize < 13) {
+            if (((x - newHw) > 0) & (((x + newHw) + 1) < 512)) {
+                if (((y - newHh) > 0) & (((y + newHh) + 1) < 256)) {
+                    do erase();
+                    let size = newSize;
+                    do draw();
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    method boolean shrink() {
+        if (size > 3) {
+            do erase();
+            let size = size - 1;
+            do draw();
+            return true;
+        }
+        return false;
+    }
+
+    method void dispose() {
+        do Memory.deAlloc(this);
+        return;
+    }
+}
