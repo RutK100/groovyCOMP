@@ -1,38 +1,38 @@
 class Tokenizer {
     private File sourceFile
     private File outputFile
-    private BufferedWriter writer
 
     Tokenizer(File sourceFile, File outputFile) {
         this.sourceFile = sourceFile
         this.outputFile = outputFile
-        this.writer = new BufferedWriter(new FileWriter(outputFile))
     }
 
     void tokenize() {
         JackTokenizer jackTokenizer = new JackTokenizer(sourceFile)
 
-        writer.write("<tokens>")
-        writer.newLine()
+        outputFile.withWriter("UTF-8") { writer ->
+            writer.write("<tokens>")
+            writer.newLine()
 
-        while (jackTokenizer.hasMoreTokens()) {
-            jackTokenizer.advance()
-            String type = jackTokenizer.tokenType()
-            String value = jackTokenizer.tokenValue()
+            while (jackTokenizer.hasMoreTokens()) {
+                jackTokenizer.advance()
 
-            // טיפול בתווים מיוחדים ל-XML
-            String escapedValue = escapeXml(value)
+                String type = jackTokenizer.tokenType()
+                String value = jackTokenizer.tokenValue()
+                String escapedValue = escapeXml(value)
 
-            writer.write("<${type}> ${escapedValue} </${type}>")
+                writer.write("<${type}> ${escapedValue} </${type}>")
+                writer.newLine()
+            }
+
+            writer.write("</tokens>")
             writer.newLine()
         }
-
-        writer.write("</tokens>")
-        writer.close()
     }
 
     private String escapeXml(String input) {
-        return input.replace("&", "&amp;")
+        return input
+                .replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
                 .replace("\"", "&quot;")
