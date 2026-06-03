@@ -36,8 +36,6 @@ class Main {
 
         // --- מסך משחק ---
         do Screen.clearScreen();
-        do Output.moveCursor(0, 0);
-        do Output.printString("Arrows=move  R=rotate  E=enlarge  S=shrink  Q=quit");
 
         // --- יצירת הצורה הנבחרת ---
         if (choice = 1) {
@@ -47,6 +45,8 @@ class Main {
             let light = TrafficLight.new(256, 128, 6);
         }
 
+    do Output.printString("Keys: arrows=move R=rotate E=enlarge S=shrink Q=quit");
+    do Output.println();
         // --- לולאת המשחק הראשית ---
         while (running) {
             let key = Keyboard.keyPressed();
