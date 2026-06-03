@@ -1,3 +1,4 @@
+class Main {
     static void main(String[] args) {
         if (args.length == 0) {
             println "Usage: groovy Main.groovy <path_to_directory_or_file>"
@@ -7,10 +8,16 @@
         File target = new File(args[0])
 
         if (target.isDirectory()) {
-            target.listFiles()
+            def jackFiles = target.listFiles()
                     .findAll { it.isFile() && it.name.endsWith(".jack") }
                     .sort { it.name }
-                    .each { processFile(it) }
+
+            if (jackFiles.isEmpty()) {
+                println "No .jack files found in: ${target.absolutePath}"
+                return
+            }
+
+            jackFiles.each { processFile(it) }
 
         } else if (target.isFile() && target.name.endsWith(".jack")) {
             processFile(target)
@@ -22,10 +29,15 @@
 
     static void processFile(File file) {
         String baseName = file.name.substring(0, file.name.length() - ".jack".length())
-        File outputFile = new File(file.parentFile, baseName + "T1.xml")
 
-        println "Translating: ${file.name} -> ${outputFile.name}"
+        File tokenOutputFile = new File(file.parentFile, baseName + "T1.xml")
 
-        Tokenizer tokenizer = new Tokenizer(file, outputFile)
+        File parsedOutputFile = new File(file.parentFile, baseName + "1.xml")
+
+        println "Translating: ${file.name} -> ${tokenOutputFile.name}, ${parsedOutputFile.name}"
+
+        Tokenizer tokenizer = new Tokenizer(file, tokenOutputFile, parsedOutputFile)
         tokenizer.tokenize()
+        tokenizer.parse()
     }
+}

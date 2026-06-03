@@ -1,5 +1,4 @@
-class JackTokenizer
-{
+class JackTokenizer {
     static final Set<String> KEYWORDS = [
             "class", "constructor", "function", "method", "field", "static",
             "var", "int", "char", "boolean", "void", "true", "false",
@@ -15,33 +14,27 @@ class JackTokenizer
     private int cursor = 0
     private Map<String, String> currentToken
 
-    JackTokenizer(File sourceFile)
-    {
+    JackTokenizer(File sourceFile) {
         String content = sourceFile.getText("UTF-8")
         tokenizeContent(content)
     }
 
-    private void tokenizeContent(String content)
-    {
+    private void tokenizeContent(String content) {
         int i = 0
 
-        while (i < content.length())
-        {
+        while (i < content.length()) {
             char rawChar = content.charAt(i)
             String current = String.valueOf(rawChar)
 
-            if (Character.isWhitespace(rawChar))
-            {
+            if (Character.isWhitespace(rawChar)) {
                 i++
                 continue
             }
 
-            if (current == "/" && i + 1 < content.length())
-            {
+            if (current == "/" && i + 1 < content.length()) {
                 String next = String.valueOf(content.charAt(i + 1))
 
-                if (next == "/")
-                {
+                if (next == "/") {
                     i += 2
                     while (i < content.length()
                             && content.charAt(i) != '\n'
@@ -53,7 +46,6 @@ class JackTokenizer
 
                 if (next == "*") {
                     i += 2
-
                     while (i + 1 < content.length()
                             && !(content.charAt(i) == '*' && content.charAt(i + 1) == '/')) {
                         i++
@@ -86,7 +78,6 @@ class JackTokenizer
                 continue
             }
 
-            // סימבול
             if (SYMBOLS.contains(current)) {
                 tokens.add([
                         type : "symbol",
@@ -97,7 +88,6 @@ class JackTokenizer
                 continue
             }
 
-            // מספר שלם
             if (Character.isDigit(rawChar)) {
                 StringBuilder value = new StringBuilder()
 
@@ -114,7 +104,6 @@ class JackTokenizer
                 continue
             }
 
-            // keyword או identifier
             if (Character.isLetter(rawChar) || current == "_") {
                 StringBuilder value = new StringBuilder()
 
@@ -160,5 +149,9 @@ class JackTokenizer
 
     String tokenValue() {
         return currentToken.value
+    }
+
+    List<Map<String, String>> getTokens() {
+        return tokens
     }
 }
