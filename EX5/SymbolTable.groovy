@@ -24,7 +24,12 @@ class SymbolTable {
     void define(String name, String type, String kind) {
 
         String normalizedKind = kind.toUpperCase() //להפוך לאותיות גדולות שתהיה אחידות
-
+        //אם נשלח סוג שלא קיים לא אחד מה4
+        if (!counters.containsKey(normalizedKind)) {
+            throw new IllegalArgumentException(
+                    "Invalid variable kind: ${kind}"
+            )
+        }
         int index = counters[normalizedKind] //השמה של האינדקס העכשווי של המשתנה האחרון מאותו סוג
 
 
@@ -50,6 +55,12 @@ class SymbolTable {
     //פונקציה שמחזירה את האינדקס של סוג (כמה יש מהסוג משתנים הזה)
     int varCount(String kind) {
         String normalizedKind = kind.toUpperCase()
+
+        if (!counters.containsKey(normalizedKind)) {
+            throw new IllegalArgumentException(
+                    "Invalid variable kind: ${kind}"
+            )
+        }
         return counters[normalizedKind]
     }
 
