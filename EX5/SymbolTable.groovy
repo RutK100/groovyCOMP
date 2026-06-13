@@ -46,4 +46,50 @@ class SymbolTable {
         //עדכון counter של אותו סוג גדל ב1
         counters[normalizedKind] = index + 1
     }
+
+    //פונקציה שמחזירה את האינדקס של סוג (כמה יש מהסוג משתנים הזה)
+    int varCount(String kind) {
+        String normalizedKind = kind.toUpperCase()
+        return counters[normalizedKind]
+    }
+
+
+    //בהנתן שם משתנה הפונק תחזיר מפה של מאפייני המשתנה וערכיהם
+    private Map<String, Object> findSymbol(String name) {
+        //לשלוף את מאפייני המשתנה מתוך הטבלה שנמצא בה או של הפונק או של המחלקה
+        if (subroutineScope.containsKey(name)) {
+            return subroutineScope[name]
+        }
+
+        if (classScope.containsKey(name)) {
+            return classScope[name]
+        }
+
+        return null
+    }
+
+    //בהנתן שם משתנה- החזרת הסוג שלו
+    String kindOf(String name) {
+
+        Map<String, Object> symbol = findSymbol(name)//מחזיר את כל מאפייני המשתנה
+
+        if (symbol == null) {
+            return null
+        }
+
+        return symbol.kind as String //להחזיר כמחרוזת את הסוג של המשתנה
+    }
+
+    //בהנתן שם משתנה- החזרת הטיפוס שלו
+    String typeOf(String name) {
+        Map<String, Object> symbol = findSymbol(name)
+
+        if (symbol == null) {
+            return null
+        }
+
+        return symbol.type as String
+    }
+
+
 }
