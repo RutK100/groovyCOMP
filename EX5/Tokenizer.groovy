@@ -141,7 +141,11 @@ class Tokenizer {
         openTag("class")
 
         eat("class")
-        eatType("identifier")
+
+        // שומרת את שם המחלקה לשימוש בשמות פונקציות וקריאות.
+        Map<String, String> classNameToken = eatType("identifier")
+        this.className = classNameToken.value
+
         eat("{")
 
         // הגדרות static ו־field.
@@ -159,18 +163,27 @@ class Tokenizer {
         closeTag("class")
     }
 
-    // מנתחת הגדרת static או field.
+    // מנתחת הגדרת static או field ושומרת את המשתנים בטבלה.
     private void compileClassVarDec() {
         openTag("classVarDec")
 
-        eat() // static | field
-        compileType()
-        eatType("identifier")
+        // שומרת אם מדובר ב־static או ב־field.
+        String kind = eat().value
 
-        // שמות נוספים שמופרדים בפסיקים.
+        // שומרת את הטיפוס לפני ש־compileType צורכת אותו.
+        String type = peekValue()
+        compileType()
+
+        // המשתנה הראשון בהגדרה.
+        String name = eatType("identifier").value
+        symbolTable.define(name, type, kind)
+
+        // משתנים נוספים שמופרדים בפסיקים.
         while (peekValue() == ",") {
             eat(",")
-            eatType("identifier")
+
+            name = eatType("identifier").value
+            symbolTable.define(name, type, kind)
         }
 
         eat(";")
