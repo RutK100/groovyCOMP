@@ -22,6 +22,11 @@ class Tokenizer {
     // שם המחלקה המתורגמת כרגע.
     private String className
 
+
+    private String subroutineName
+    private String subroutineKind
+
+
     // כל ה־Tokens שקיבלנו מה־JackTokenizer.
     private List<Map<String, String>> tokens = []
 
@@ -191,23 +196,29 @@ class Tokenizer {
         closeTag("classVarDec")
     }
 
-    // מנתחת הגדרת constructor, function או method.
     private void compileSubroutineDec() {
         openTag("subroutineDec")
 
-        eat() // constructor | function | method
+        symbolTable.startSubroutine()
 
-        // טיפוס ההחזרה יכול להיות void או טיפוס אחר.
+        subroutineKind = eat().value
+
+        if (subroutineKind == "method") {
+            symbolTable.define("this", className, "ARG")
+        }
+
         if (peekValue() == "void") {
             eat("void")
         } else {
             compileType()
         }
 
-        eatType("identifier")
+        subroutineName = eatType("identifier").value
+
         eat("(")
         compileParameterList()
         eat(")")
+
         compileSubroutineBody()
 
         closeTag("subroutineDec")
