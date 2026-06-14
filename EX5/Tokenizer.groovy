@@ -1,33 +1,35 @@
-// אחראית על יצירת קובצי ה־Tokens, עץ התחביר וקובץ ה־VM.
+groovy
+// יוצרת קובצי Tokens, עץ תחביר וקוד VM.
 class Tokenizer {
 
     // קובץ המקור בשפת Jack.
     private File sourceFile
 
-    // קובץ ה־XML של רשימת ה־Tokens.
+    // קובץ רשימת ה־Tokens.
     private File tokenOutputFile
 
-    // קובץ ה־XML של עץ התחביר.
+    // קובץ עץ התחביר.
     private File parsedOutputFile
 
     // קובץ הפלט בשפת VM.
     private File vmOutputFile
 
-    // שומרת מידע על משתני המחלקה והפונקציה.
+    // טבלת המשתנים של המחלקה והפונקציה.
     private SymbolTable symbolTable
 
-    // כותבת פקודות לקובץ ה־VM.
+    // כותב פקודות VM.
     private VMWriter vmWriter
 
-    // שם המחלקה המתורגמת כרגע.
+    // שם המחלקה הנוכחית.
     private String className
 
-
+    // שם הפונקציה הנוכחית.
     private String subroutineName
+
+    // סוג הפונקציה: method, function או constructor.
     private String subroutineKind
 
-
-    // כל ה־Tokens שקיבלנו מה־JackTokenizer.
+    // רשימת ה־Tokens.
     private List<Map<String, String>> tokens = []
 
     // המיקום הנוכחי ברשימת ה־Tokens.
@@ -39,35 +41,28 @@ class Tokenizer {
     // כותב קובץ עץ התחביר.
     private BufferedWriter writer
 
-    // מילים שפותחות הגדרת משתנה של מחלקה.
     private static final Set<String> CLASS_VAR_DEC_START =
             ["static", "field"] as Set
 
-    // מילים שפותחות הגדרת פונקציה.
     private static final Set<String> SUBROUTINE_DEC_START =
             ["constructor", "function", "method"] as Set
 
-    // מילים שפותחות פקודה.
     private static final Set<String> STATEMENT_START =
             ["let", "if", "while", "do", "return"] as Set
 
-    // טיפוסים בסיסיים בשפת Jack.
     private static final Set<String> TYPE_KEYWORDS =
             ["int", "char", "boolean"] as Set
 
-    // קבועים מיוחדים שיכולים להופיע בביטוי.
     private static final Set<String> KEYWORD_CONSTANTS =
             ["true", "false", "null", "this"] as Set
 
-    // אופרטורים בינאריים.
     private static final Set<String> OPS =
             ["+", "-", "*", "/", "&", "|", "<", ">", "="] as Set
 
-    // אופרטורים אונריים.
     private static final Set<String> UNARY_OPS =
             ["-", "~"] as Set
 
-    // מקבלת את קובץ המקור ואת כל קובצי הפלט.
+    // מקבלת את קובץ המקור ואת קובצי הפלט.
     Tokenizer(
             File sourceFile,
             File tokenOutputFile,
@@ -78,12 +73,10 @@ class Tokenizer {
         this.tokenOutputFile = tokenOutputFile
         this.parsedOutputFile = parsedOutputFile
         this.vmOutputFile = vmOutputFile
-
-        // לכל מחלקת Jack נוצרת טבלת סימבולים חדשה.
         this.symbolTable = new SymbolTable()
     }
 
-    // מפרקת את קובץ ה־Jack ל־Tokens וכותבת אותם ל־XML.
+    // מפרקת את קובץ ה־Jack ל־Tokens.
     void tokenize() {
         JackTokenizer jackTokenizer = new JackTokenizer(sourceFile)
         this.tokens = jackTokenizer.getTokens()
@@ -104,19 +97,16 @@ class Tokenizer {
         }
     }
 
-    // מנתחת את ה־Tokens וכותבת את עץ התחביר ואת קובץ ה־VM.
+    // יוצרת עץ תחביר וקובץ VM.
     void parse() {
-        // יוצרת Tokens אם tokenize עדיין לא הופעלה.
         if (tokens == null || tokens.isEmpty()) {
             JackTokenizer jackTokenizer = new JackTokenizer(sourceFile)
             this.tokens = jackTokenizer.getTokens()
         }
 
-        // מאפסת את מצב ה־Parser.
         this.pos = 0
         this.indent = 0
 
-        // פותחת את קובץ עץ התחביר.
         this.writer = new BufferedWriter(
                 new OutputStreamWriter(
                         new FileOutputStream(parsedOutputFile),
@@ -124,14 +114,11 @@ class Tokenizer {
                 )
         )
 
-        // פותחת את קובץ ה־VM.
         this.vmWriter = new VMWriter(vmOutputFile)
 
         try {
-            // מתחילה מכלל הדקדוק העליון: class.
             compileClass()
         } finally {
-            // סוגרת את שני קובצי הפלט גם במקרה של שגיאה.
             writer.close()
             vmWriter.close()
         }
@@ -141,24 +128,23 @@ class Tokenizer {
     // פונקציות Parsing
     // --------------------------------------------------
 
-    // מנתחת מחלקת Jack שלמה.
+    // מנתחת מחלקה שלמה.
     private void compileClass() {
         openTag("class")
 
         eat("class")
 
-        // שומרת את שם המחלקה לשימוש בשמות פונקציות וקריאות.
-        Map<String, String> classNameToken = eatType("identifier")
+        Map<String, String> classNameToken =
+                eatType("identifier")
+
         this.className = classNameToken.value
 
         eat("{")
 
-        // הגדרות static ו־field.
         while (CLASS_VAR_DEC_START.contains(peekValue())) {
             compileClassVarDec()
         }
 
-        // הגדרות constructor, function ו־method.
         while (SUBROUTINE_DEC_START.contains(peekValue())) {
             compileSubroutineDec()
         }
@@ -168,22 +154,18 @@ class Tokenizer {
         closeTag("class")
     }
 
-    // מנתחת הגדרת static או field ושומרת את המשתנים בטבלה.
+    // מנתחת משתני static ו־field.
     private void compileClassVarDec() {
         openTag("classVarDec")
 
-        // שומרת אם מדובר ב־static או ב־field.
         String kind = eat().value
 
-        // שומרת את הטיפוס לפני ש־compileType צורכת אותו.
         String type = peekValue()
         compileType()
 
-        // המשתנה הראשון בהגדרה.
         String name = eatType("identifier").value
         symbolTable.define(name, type, kind)
 
-        // משתנים נוספים שמופרדים בפסיקים.
         while (peekValue() == ",") {
             eat(",")
 
@@ -196,15 +178,22 @@ class Tokenizer {
         closeTag("classVarDec")
     }
 
+    // מנתחת הגדרת פונקציה.
     private void compileSubroutineDec() {
         openTag("subroutineDec")
 
+        // מתחילה טבלת משתנים חדשה לפונקציה.
         symbolTable.startSubroutine()
 
         subroutineKind = eat().value
 
+        // ב־method הארגומנט הראשון הוא this.
         if (subroutineKind == "method") {
-            symbolTable.define("this", className, "ARG")
+            symbolTable.define(
+                    "this",
+                    className,
+                    "ARG"
+            )
         }
 
         if (peekValue() == "void") {
@@ -213,7 +202,8 @@ class Tokenizer {
             compileType()
         }
 
-        subroutineName = eatType("identifier").value
+        subroutineName =
+                eatType("identifier").value
 
         eat("(")
         compileParameterList()
@@ -224,34 +214,89 @@ class Tokenizer {
         closeTag("subroutineDec")
     }
 
-    // מנתחת רשימת פרמטרים.
+    // מנתחת ושומרת את הפרמטרים.
     private void compileParameterList() {
         openTag("parameterList")
 
         if (isType(peek())) {
+            String type = peekValue()
             compileType()
-            eatType("identifier")
 
-            // פרמטרים נוספים שמופרדים בפסיקים.
+            String name =
+                    eatType("identifier").value
+
+            symbolTable.define(
+                    name,
+                    type,
+                    "ARG"
+            )
+
             while (peekValue() == ",") {
                 eat(",")
+
+                type = peekValue()
                 compileType()
-                eatType("identifier")
+
+                name =
+                        eatType("identifier").value
+
+                symbolTable.define(
+                        name,
+                        type,
+                        "ARG"
+                )
             }
         }
 
         closeTag("parameterList")
     }
 
-    // מנתחת גוף של פונקציה.
+    // מנתחת גוף פונקציה וכותבת את תחילתה ל־VM.
     private void compileSubroutineBody() {
         openTag("subroutineBody")
 
         eat("{")
 
-        // הגדרות משתנים מקומיים.
         while (peekValue() == "var") {
             compileVarDec()
+        }
+
+        String fullName =
+                "${className}.${subroutineName}"
+
+        int numberOfLocals =
+                symbolTable.varCount("VAR")
+
+        vmWriter.writeFunction(
+                fullName,
+                numberOfLocals
+        )
+
+        // method מקבלת את האובייקט כארגומנט ראשון.
+        if (subroutineKind == "method") {
+            vmWriter.writePush("argument", 0)
+            vmWriter.writePop("pointer", 0)
+        }
+
+        // constructor מקצה מקום לשדות האובייקט.
+        if (subroutineKind == "constructor") {
+            int numberOfFields =
+                    symbolTable.varCount("FIELD")
+
+            vmWriter.writePush(
+                    "constant",
+                    numberOfFields
+            )
+
+            vmWriter.writeCall(
+                    "Memory.alloc",
+                    1
+            )
+
+            vmWriter.writePop(
+                    "pointer",
+                    0
+            )
         }
 
         compileStatements()
@@ -261,18 +306,35 @@ class Tokenizer {
         closeTag("subroutineBody")
     }
 
-    // מנתחת הגדרת משתנים מקומיים.
+    // מנתחת ושומרת משתנים מקומיים.
     private void compileVarDec() {
         openTag("varDec")
 
         eat("var")
-        compileType()
-        eatType("identifier")
 
-        // משתנים נוספים שמופרדים בפסיקים.
+        String type = peekValue()
+        compileType()
+
+        String name =
+                eatType("identifier").value
+
+        symbolTable.define(
+                name,
+                type,
+                "VAR"
+        )
+
         while (peekValue() == ",") {
             eat(",")
-            eatType("identifier")
+
+            name =
+                    eatType("identifier").value
+
+            symbolTable.define(
+                    name,
+                    type,
+                    "VAR"
+            )
         }
 
         eat(";")
@@ -280,7 +342,7 @@ class Tokenizer {
         closeTag("varDec")
     }
 
-    // מנתחת רצף של פקודות.
+    // מנתחת רצף פקודות.
     private void compileStatements() {
         openTag("statements")
 
@@ -308,7 +370,6 @@ class Tokenizer {
         eat("let")
         eatType("identifier")
 
-        // גישה לתא במערך.
         if (peekValue() == "[") {
             eat("[")
             compileExpression()
@@ -322,7 +383,7 @@ class Tokenizer {
         closeTag("letStatement")
     }
 
-    // מנתחת פקודת if ו־else אפשרי.
+    // מנתחת פקודת if.
     private void compileIfStatement() {
         openTag("ifStatement")
 
@@ -334,7 +395,6 @@ class Tokenizer {
         compileStatements()
         eat("}")
 
-        // else הוא חלק אפשרי ולא חובה.
         if (peekValue() == "else") {
             eat("else")
             eat("{")
@@ -377,7 +437,6 @@ class Tokenizer {
 
         eat("return")
 
-        // ביטוי ההחזרה אינו חובה בפונקציית void.
         if (peekValue() != ";") {
             compileExpression()
         }
@@ -387,13 +446,12 @@ class Tokenizer {
         closeTag("returnStatement")
     }
 
-    // מנתחת ביטוי שמורכב מ־terms ואופרטורים.
+    // מנתחת ביטוי.
     private void compileExpression() {
         openTag("expression")
 
         compileTerm()
 
-        // קוראת זוגות נוספים של אופרטור ו־term.
         while (isOp(peek())) {
             eat()
             compileTerm()
@@ -402,7 +460,7 @@ class Tokenizer {
         closeTag("expression")
     }
 
-    // מנתחת term יחיד.
+    // מנתחת term.
     private void compileTerm() {
         openTag("term")
 
@@ -414,28 +472,23 @@ class Tokenizer {
             )
         }
 
-        // מספר או מחרוזת.
         if (token.type == "integerConstant" ||
                 token.type == "stringConstant") {
             eat()
 
-            // true, false, null או this.
         } else if (token.type == "keyword" &&
                 KEYWORD_CONSTANTS.contains(token.value)) {
             eat()
 
-            // ביטוי בתוך סוגריים.
         } else if (token.value == "(") {
             eat("(")
             compileExpression()
             eat(")")
 
-            // אופרטור אונרי.
         } else if (UNARY_OPS.contains(token.value)) {
             eat()
             compileTerm()
 
-            // משתנה, מערך או קריאה לפונקציה.
         } else if (token.type == "identifier") {
             if (peekValue(1) == "[") {
                 eatType("identifier")
@@ -460,11 +513,10 @@ class Tokenizer {
         closeTag("term")
     }
 
-    // מנתחת קריאה לפונקציה או למתודה.
+    // מנתחת קריאה לפונקציה.
     private void compileSubroutineCall() {
         eatType("identifier")
 
-        // שם מחלקה או אובייקט לפני הנקודה.
         if (peekValue() == ".") {
             eat(".")
             eatType("identifier")
@@ -482,7 +534,6 @@ class Tokenizer {
         if (peekValue() != ")") {
             compileExpression()
 
-            // ביטויים נוספים שמופרדים בפסיקים.
             while (peekValue() == ",") {
                 eat(",")
                 compileExpression()
@@ -514,7 +565,6 @@ class Tokenizer {
     // פונקציות עזר ל־Tokens
     // --------------------------------------------------
 
-    // מחזירה Token לפי המיקום הנוכחי והיסט אפשרי.
     private Map<String, String> peek(int offset = 0) {
         int index = pos + offset
 
@@ -525,13 +575,11 @@ class Tokenizer {
         return tokens[index]
     }
 
-    // מחזירה רק את הערך של ה־Token.
     private String peekValue(int offset = 0) {
         Map<String, String> token = peek(offset)
         return token == null ? null : token.value
     }
 
-    // מתקדמת ל־Token הבא ומחזירה את הנוכחי.
     private Map<String, String> advance() {
         if (pos >= tokens.size()) {
             throw new RuntimeException(
@@ -545,8 +593,9 @@ class Tokenizer {
         return token
     }
 
-    // צורכת Token ובודקת את הערך שלו במקרה הצורך.
-    private Map<String, String> eat(String expectedValue = null) {
+    private Map<String, String> eat(
+            String expectedValue = null
+    ) {
         Map<String, String> token = advance()
 
         if (expectedValue != null &&
@@ -561,8 +610,9 @@ class Tokenizer {
         return token
     }
 
-    // צורכת Token ובודקת את הסוג שלו.
-    private Map<String, String> eatType(String expectedType) {
+    private Map<String, String> eatType(
+            String expectedType
+    ) {
         Map<String, String> token = advance()
 
         if (token.type != expectedType) {
@@ -577,8 +627,9 @@ class Tokenizer {
         return token
     }
 
-    // בודקת אם Token יכול להיות טיפוס.
-    private boolean isType(Map<String, String> token) {
+    private boolean isType(
+            Map<String, String> token
+    ) {
         if (token == null) {
             return false
         }
@@ -588,31 +639,31 @@ class Tokenizer {
                 token.type == "identifier"
     }
 
-    // בודקת אם Token הוא אופרטור בינארי.
-    private boolean isOp(Map<String, String> token) {
+    private boolean isOp(
+            Map<String, String> token
+    ) {
         return token != null &&
                 token.type == "symbol" &&
                 OPS.contains(token.value)
     }
 
     // --------------------------------------------------
-    // פונקציות עזר לכתיבת XML
+    // כתיבת XML
     // --------------------------------------------------
 
-    // כותבת תג פתיחה ומגדילה הזחה.
     private void openTag(String tag) {
         writeLine("<${tag}>")
         indent++
     }
 
-    // מקטינה הזחה וכותבת תג סגירה.
     private void closeTag(String tag) {
         indent--
         writeLine("</${tag}>")
     }
 
-    // כותבת Token כתג XML.
-    private void writeToken(Map<String, String> token) {
+    private void writeToken(
+            Map<String, String> token
+    ) {
         writeLine(
                 "<${token.type}> " +
                         "${escapeXml(token.value)} " +
@@ -620,13 +671,11 @@ class Tokenizer {
         )
     }
 
-    // כותבת שורה אחת עם הזחה.
     private void writeLine(String line) {
         writer.write(("  " * indent) + line)
         writer.newLine()
     }
 
-    // מחליפה תווים מיוחדים בייצוג XML חוקי.
     private String escapeXml(String input) {
         return input
                 .replace("&", "&amp;")
@@ -635,3 +684,4 @@ class Tokenizer {
                 .replace("\"", "&quot;")
     }
 }
+
