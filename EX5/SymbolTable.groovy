@@ -1,3 +1,4 @@
+
 class SymbolTable {
 
     //טבלה של המשתנים של המחלקה יכול להיות static ו filed
@@ -103,4 +104,14 @@ class SymbolTable {
     }
 
 
+    //בהנתן שם משתנה- החזרת האינדקס שלו בתוך הסוג שלו
+    Integer indexOf(String name) {
+        Map<String, Object> symbol = findSymbol(name)
+
+        if (symbol == null) {
+            return null
+        }
+
+        return symbol.index as Integer
+    }
 }

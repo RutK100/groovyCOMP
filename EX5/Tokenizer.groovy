@@ -1,4 +1,3 @@
-groovy
 // יוצרת קובצי Tokens, עץ תחביר וקוד VM.
 class Tokenizer {
 
@@ -29,6 +28,10 @@ class Tokenizer {
     // סוג הפונקציה: method, function או constructor.
     private String subroutineKind
 
+    // מונים לתוויות if ו־while.
+    private int ifCounter = 0
+    private int whileCounter = 0
+
     // רשימת ה־Tokens.
     private List<Map<String, String>> tokens = []
 
@@ -41,34 +44,16 @@ class Tokenizer {
     // כותב קובץ עץ התחביר.
     private BufferedWriter writer
 
-    private static final Set<String> CLASS_VAR_DEC_START =
-            ["static", "field"] as Set
-
-    private static final Set<String> SUBROUTINE_DEC_START =
-            ["constructor", "function", "method"] as Set
-
-    private static final Set<String> STATEMENT_START =
-            ["let", "if", "while", "do", "return"] as Set
-
-    private static final Set<String> TYPE_KEYWORDS =
-            ["int", "char", "boolean"] as Set
-
-    private static final Set<String> KEYWORD_CONSTANTS =
-            ["true", "false", "null", "this"] as Set
-
-    private static final Set<String> OPS =
-            ["+", "-", "*", "/", "&", "|", "<", ">", "="] as Set
-
-    private static final Set<String> UNARY_OPS =
-            ["-", "~"] as Set
+    private static final Set<String> CLASS_VAR_DEC_START = ["static", "field"] as Set
+    private static final Set<String> SUBROUTINE_DEC_START = ["constructor", "function", "method"] as Set
+    private static final Set<String> STATEMENT_START = ["let", "if", "while", "do", "return"] as Set
+    private static final Set<String> TYPE_KEYWORDS = ["int", "char", "boolean"] as Set
+    private static final Set<String> KEYWORD_CONSTANTS = ["true", "false", "null", "this"] as Set
+    private static final Set<String> OPS = ["+", "-", "*", "/", "&", "|", "<", ">", "="] as Set
+    private static final Set<String> UNARY_OPS = ["-", "~"] as Set
 
     // מקבלת את קובץ המקור ואת קובצי הפלט.
-    Tokenizer(
-            File sourceFile,
-            File tokenOutputFile,
-            File parsedOutputFile,
-            File vmOutputFile
-    ) {
+    Tokenizer(File sourceFile, File tokenOutputFile, File parsedOutputFile, File vmOutputFile) {
         this.sourceFile = sourceFile
         this.tokenOutputFile = tokenOutputFile
         this.parsedOutputFile = parsedOutputFile
@@ -86,9 +71,7 @@ class Tokenizer {
             outputWriter.newLine()
 
             tokens.each { token ->
-                outputWriter.write(
-                        "<${token.type}> ${escapeXml(token.value)} </${token.type}>"
-                )
+                outputWriter.write("<${token.type}> ${escapeXml(token.value)} </${token.type}>")
                 outputWriter.newLine()
             }
 
@@ -125,7 +108,7 @@ class Tokenizer {
     }
 
     // --------------------------------------------------
-    // פונקציות Parsing
+    // פונקציות Parsing ותרגום VM
     // --------------------------------------------------
 
     // מנתחת מחלקה שלמה.
@@ -133,12 +116,7 @@ class Tokenizer {
         openTag("class")
 
         eat("class")
-
-        Map<String, String> classNameToken =
-                eatType("identifier")
-
-        this.className = classNameToken.value
-
+        this.className = eatType("identifier").value
         eat("{")
 
         while (CLASS_VAR_DEC_START.contains(peekValue())) {
@@ -159,7 +137,6 @@ class Tokenizer {
         openTag("classVarDec")
 
         String kind = eat().value
-
         String type = peekValue()
         compileType()
 
@@ -168,13 +145,11 @@ class Tokenizer {
 
         while (peekValue() == ",") {
             eat(",")
-
             name = eatType("identifier").value
             symbolTable.define(name, type, kind)
         }
 
         eat(";")
-
         closeTag("classVarDec")
     }
 
@@ -182,18 +157,11 @@ class Tokenizer {
     private void compileSubroutineDec() {
         openTag("subroutineDec")
 
-        // מתחילה טבלת משתנים חדשה לפונקציה.
         symbolTable.startSubroutine()
-
         subroutineKind = eat().value
 
-        // ב־method הארגומנט הראשון הוא this.
         if (subroutineKind == "method") {
-            symbolTable.define(
-                    "this",
-                    className,
-                    "ARG"
-            )
+            symbolTable.define("this", className, "ARG")
         }
 
         if (peekValue() == "void") {
@@ -202,8 +170,7 @@ class Tokenizer {
             compileType()
         }
 
-        subroutineName =
-                eatType("identifier").value
+        subroutineName = eatType("identifier").value
 
         eat("(")
         compileParameterList()
@@ -221,30 +188,15 @@ class Tokenizer {
         if (isType(peek())) {
             String type = peekValue()
             compileType()
-
-            String name =
-                    eatType("identifier").value
-
-            symbolTable.define(
-                    name,
-                    type,
-                    "ARG"
-            )
+            String name = eatType("identifier").value
+            symbolTable.define(name, type, "ARG")
 
             while (peekValue() == ",") {
                 eat(",")
-
                 type = peekValue()
                 compileType()
-
-                name =
-                        eatType("identifier").value
-
-                symbolTable.define(
-                        name,
-                        type,
-                        "ARG"
-                )
+                name = eatType("identifier").value
+                symbolTable.define(name, type, "ARG")
             }
         }
 
@@ -261,48 +213,25 @@ class Tokenizer {
             compileVarDec()
         }
 
-        String fullName =
-                "${className}.${subroutineName}"
+        String fullName = "${className}.${subroutineName}"
+        int numberOfLocals = symbolTable.varCount("VAR")
+        vmWriter.writeFunction(fullName, numberOfLocals)
 
-        int numberOfLocals =
-                symbolTable.varCount("VAR")
-
-        vmWriter.writeFunction(
-                fullName,
-                numberOfLocals
-        )
-
-        // method מקבלת את האובייקט כארגומנט ראשון.
         if (subroutineKind == "method") {
             vmWriter.writePush("argument", 0)
             vmWriter.writePop("pointer", 0)
         }
 
-        // constructor מקצה מקום לשדות האובייקט.
         if (subroutineKind == "constructor") {
-            int numberOfFields =
-                    symbolTable.varCount("FIELD")
-
-            vmWriter.writePush(
-                    "constant",
-                    numberOfFields
-            )
-
-            vmWriter.writeCall(
-                    "Memory.alloc",
-                    1
-            )
-
-            vmWriter.writePop(
-                    "pointer",
-                    0
-            )
+            int numberOfFields = symbolTable.varCount("FIELD")
+            vmWriter.writePush("constant", numberOfFields)
+            vmWriter.writeCall("Memory.alloc", 1)
+            vmWriter.writePop("pointer", 0)
         }
 
         compileStatements()
 
         eat("}")
-
         closeTag("subroutineBody")
     }
 
@@ -311,34 +240,19 @@ class Tokenizer {
         openTag("varDec")
 
         eat("var")
-
         String type = peekValue()
         compileType()
 
-        String name =
-                eatType("identifier").value
-
-        symbolTable.define(
-                name,
-                type,
-                "VAR"
-        )
+        String name = eatType("identifier").value
+        symbolTable.define(name, type, "VAR")
 
         while (peekValue() == ",") {
             eat(",")
-
-            name =
-                    eatType("identifier").value
-
-            symbolTable.define(
-                    name,
-                    type,
-                    "VAR"
-            )
+            name = eatType("identifier").value
+            symbolTable.define(name, type, "VAR")
         }
 
         eat(";")
-
         closeTag("varDec")
     }
 
@@ -368,17 +282,30 @@ class Tokenizer {
         openTag("letStatement")
 
         eat("let")
-        eatType("identifier")
+        String name = eatType("identifier").value
+        boolean isArray = false
 
         if (peekValue() == "[") {
+            isArray = true
+            vmWriter.writePush(segmentOf(name), symbolTable.indexOf(name))
             eat("[")
             compileExpression()
             eat("]")
+            vmWriter.writeArithmetic("add")
         }
 
         eat("=")
         compileExpression()
         eat(";")
+
+        if (isArray) {
+            vmWriter.writePop("temp", 0)
+            vmWriter.writePop("pointer", 1)
+            vmWriter.writePush("temp", 0)
+            vmWriter.writePop("that", 0)
+        } else {
+            vmWriter.writePop(segmentOf(name), symbolTable.indexOf(name))
+        }
 
         closeTag("letStatement")
     }
@@ -387,19 +314,36 @@ class Tokenizer {
     private void compileIfStatement() {
         openTag("ifStatement")
 
+        int index = ifCounter++
+        String trueLabel = "IF_TRUE${index}"
+        String falseLabel = "IF_FALSE${index}"
+        String endLabel = "IF_END${index}"
+
         eat("if")
         eat("(")
         compileExpression()
         eat(")")
+
+        vmWriter.writeIf(trueLabel)
+        vmWriter.writeGoto(falseLabel)
+        vmWriter.writeLabel(trueLabel)
+
         eat("{")
         compileStatements()
         eat("}")
 
         if (peekValue() == "else") {
+            vmWriter.writeGoto(endLabel)
+            vmWriter.writeLabel(falseLabel)
+
             eat("else")
             eat("{")
             compileStatements()
             eat("}")
+
+            vmWriter.writeLabel(endLabel)
+        } else {
+            vmWriter.writeLabel(falseLabel)
         }
 
         closeTag("ifStatement")
@@ -409,13 +353,26 @@ class Tokenizer {
     private void compileWhileStatement() {
         openTag("whileStatement")
 
+        int index = whileCounter++
+        String startLabel = "WHILE_EXP${index}"
+        String endLabel = "WHILE_END${index}"
+
+        vmWriter.writeLabel(startLabel)
+
         eat("while")
         eat("(")
         compileExpression()
         eat(")")
+
+        vmWriter.writeArithmetic("not")
+        vmWriter.writeIf(endLabel)
+
         eat("{")
         compileStatements()
         eat("}")
+
+        vmWriter.writeGoto(startLabel)
+        vmWriter.writeLabel(endLabel)
 
         closeTag("whileStatement")
     }
@@ -428,6 +385,8 @@ class Tokenizer {
         compileSubroutineCall()
         eat(";")
 
+        vmWriter.writePop("temp", 0)
+
         closeTag("doStatement")
     }
 
@@ -439,9 +398,12 @@ class Tokenizer {
 
         if (peekValue() != ";") {
             compileExpression()
+        } else {
+            vmWriter.writePush("constant", 0)
         }
 
         eat(";")
+        vmWriter.writeReturn()
 
         closeTag("returnStatement")
     }
@@ -453,8 +415,9 @@ class Tokenizer {
         compileTerm()
 
         while (isOp(peek())) {
-            eat()
+            String operator = eat().value
             compileTerm()
+            writeOperator(operator)
         }
 
         closeTag("expression")
@@ -467,18 +430,34 @@ class Tokenizer {
         Map<String, String> token = peek()
 
         if (token == null) {
-            throw new RuntimeException(
-                    "Unexpected end of input inside term"
-            )
+            throw new RuntimeException("Unexpected end of input inside term")
         }
 
-        if (token.type == "integerConstant" ||
-                token.type == "stringConstant") {
-            eat()
+        if (token.type == "integerConstant") {
+            int value = Integer.parseInt(eat().value)
+            vmWriter.writePush("constant", value)
 
-        } else if (token.type == "keyword" &&
-                KEYWORD_CONSTANTS.contains(token.value)) {
-            eat()
+        } else if (token.type == "stringConstant") {
+            String value = eat().value
+            vmWriter.writePush("constant", value.length())
+            vmWriter.writeCall("String.new", 1)
+
+            for (char character : value.toCharArray()) {
+                vmWriter.writePush("constant", (int) character)
+                vmWriter.writeCall("String.appendChar", 2)
+            }
+
+        } else if (token.type == "keyword" && KEYWORD_CONSTANTS.contains(token.value)) {
+            String keyword = eat().value
+
+            if (keyword == "true") {
+                vmWriter.writePush("constant", 0)
+                vmWriter.writeArithmetic("not")
+            } else if (keyword == "false" || keyword == "null") {
+                vmWriter.writePush("constant", 0)
+            } else if (keyword == "this") {
+                vmWriter.writePush("pointer", 0)
+            }
 
         } else if (token.value == "(") {
             eat("(")
@@ -486,28 +465,38 @@ class Tokenizer {
             eat(")")
 
         } else if (UNARY_OPS.contains(token.value)) {
-            eat()
+            String operator = eat().value
             compileTerm()
 
+            if (operator == "-") {
+                vmWriter.writeArithmetic("neg")
+            } else {
+                vmWriter.writeArithmetic("not")
+            }
+
         } else if (token.type == "identifier") {
+            String name = token.value
+
             if (peekValue(1) == "[") {
                 eatType("identifier")
+                vmWriter.writePush(segmentOf(name), symbolTable.indexOf(name))
                 eat("[")
                 compileExpression()
                 eat("]")
+                vmWriter.writeArithmetic("add")
+                vmWriter.writePop("pointer", 1)
+                vmWriter.writePush("that", 0)
 
-            } else if (peekValue(1) == "(" ||
-                    peekValue(1) == ".") {
+            } else if (peekValue(1) == "(" || peekValue(1) == ".") {
                 compileSubroutineCall()
 
             } else {
                 eatType("identifier")
+                vmWriter.writePush(segmentOf(name), symbolTable.indexOf(name))
             }
 
         } else {
-            throw new RuntimeException(
-                    "Invalid term near token ${pos}: ${token}"
-            )
+            throw new RuntimeException("Invalid term near token ${pos}: ${token}")
         }
 
         closeTag("term")
@@ -515,32 +504,53 @@ class Tokenizer {
 
     // מנתחת קריאה לפונקציה.
     private void compileSubroutineCall() {
-        eatType("identifier")
+        String firstName = eatType("identifier").value
+        String fullName
+        int numberOfArguments = 0
 
         if (peekValue() == ".") {
             eat(".")
-            eatType("identifier")
+            String secondName = eatType("identifier").value
+
+            if (symbolTable.kindOf(firstName) != null) {
+                vmWriter.writePush(segmentOf(firstName), symbolTable.indexOf(firstName))
+                fullName = "${symbolTable.typeOf(firstName)}.${secondName}"
+                numberOfArguments = 1
+            } else {
+                fullName = "${firstName}.${secondName}"
+            }
+        } else {
+            vmWriter.writePush("pointer", 0)
+            fullName = "${className}.${firstName}"
+            numberOfArguments = 1
         }
 
         eat("(")
-        compileExpressionList()
+        numberOfArguments += compileExpressionList()
         eat(")")
+
+        vmWriter.writeCall(fullName, numberOfArguments)
     }
 
-    // מנתחת רשימת ביטויים.
-    private void compileExpressionList() {
+    // מנתחת רשימת ביטויים ומחזירה כמה ארגומנטים יש.
+    private int compileExpressionList() {
         openTag("expressionList")
+
+        int count = 0
 
         if (peekValue() != ")") {
             compileExpression()
+            count++
 
             while (peekValue() == ",") {
                 eat(",")
                 compileExpression()
+                count++
             }
         }
 
         closeTag("expressionList")
+        return count
     }
 
     // מנתחת טיפוס בסיסי או שם מחלקה.
@@ -548,17 +558,57 @@ class Tokenizer {
         Map<String, String> token = peek()
 
         if (token == null) {
-            throw new RuntimeException(
-                    "Expected type but got end of input"
-            )
+            throw new RuntimeException("Expected type but got end of input")
         }
 
-        if (token.type == "keyword" &&
-                TYPE_KEYWORDS.contains(token.value)) {
+        if (token.type == "keyword" && TYPE_KEYWORDS.contains(token.value)) {
             eat()
         } else {
             eatType("identifier")
         }
+    }
+
+    // כותבת את פקודת ה־VM שמתאימה לאופרטור.
+    private void writeOperator(String operator) {
+        if (operator == "+") {
+            vmWriter.writeArithmetic("add")
+        } else if (operator == "-") {
+            vmWriter.writeArithmetic("sub")
+        } else if (operator == "*") {
+            vmWriter.writeCall("Math.multiply", 2)
+        } else if (operator == "/") {
+            vmWriter.writeCall("Math.divide", 2)
+        } else if (operator == "&") {
+            vmWriter.writeArithmetic("and")
+        } else if (operator == "|") {
+            vmWriter.writeArithmetic("or")
+        } else if (operator == "<") {
+            vmWriter.writeArithmetic("lt")
+        } else if (operator == ">") {
+            vmWriter.writeArithmetic("gt")
+        } else if (operator == "=") {
+            vmWriter.writeArithmetic("eq")
+        }
+    }
+
+    // ממירה סוג משתנה לסגמנט VM.
+    private String segmentOf(String name) {
+        String kind = symbolTable.kindOf(name)
+
+        if (kind == "STATIC") {
+            return "static"
+        }
+        if (kind == "FIELD") {
+            return "this"
+        }
+        if (kind == "ARG") {
+            return "argument"
+        }
+        if (kind == "VAR") {
+            return "local"
+        }
+
+        throw new RuntimeException("Unknown variable: ${name}")
     }
 
     // --------------------------------------------------
@@ -582,9 +632,7 @@ class Tokenizer {
 
     private Map<String, String> advance() {
         if (pos >= tokens.size()) {
-            throw new RuntimeException(
-                    "Unexpected end of tokens"
-            )
+            throw new RuntimeException("Unexpected end of tokens")
         }
 
         Map<String, String> token = tokens[pos]
@@ -593,16 +641,12 @@ class Tokenizer {
         return token
     }
 
-    private Map<String, String> eat(
-            String expectedValue = null
-    ) {
+    private Map<String, String> eat(String expectedValue = null) {
         Map<String, String> token = advance()
 
-        if (expectedValue != null &&
-                token.value != expectedValue) {
+        if (expectedValue != null && token.value != expectedValue) {
             throw new RuntimeException(
-                    "Expected '${expectedValue}' but got " +
-                            "'${token.value}' at token index ${pos - 1}"
+                    "Expected '${expectedValue}' but got '${token.value}' at token index ${pos - 1}"
             )
         }
 
@@ -610,16 +654,12 @@ class Tokenizer {
         return token
     }
 
-    private Map<String, String> eatType(
-            String expectedType
-    ) {
+    private Map<String, String> eatType(String expectedType) {
         Map<String, String> token = advance()
 
         if (token.type != expectedType) {
             throw new RuntimeException(
-                    "Expected token type '${expectedType}' but got " +
-                            "'${token.type}' with value '${token.value}' " +
-                            "at token index ${pos - 1}"
+                    "Expected token type '${expectedType}' but got '${token.type}' with value '${token.value}' at token index ${pos - 1}"
             )
         }
 
@@ -627,24 +667,17 @@ class Tokenizer {
         return token
     }
 
-    private boolean isType(
-            Map<String, String> token
-    ) {
+    private boolean isType(Map<String, String> token) {
         if (token == null) {
             return false
         }
 
-        return (token.type == "keyword" &&
-                TYPE_KEYWORDS.contains(token.value)) ||
+        return (token.type == "keyword" && TYPE_KEYWORDS.contains(token.value)) ||
                 token.type == "identifier"
     }
 
-    private boolean isOp(
-            Map<String, String> token
-    ) {
-        return token != null &&
-                token.type == "symbol" &&
-                OPS.contains(token.value)
+    private boolean isOp(Map<String, String> token) {
+        return token != null && token.type == "symbol" && OPS.contains(token.value)
     }
 
     // --------------------------------------------------
@@ -661,14 +694,8 @@ class Tokenizer {
         writeLine("</${tag}>")
     }
 
-    private void writeToken(
-            Map<String, String> token
-    ) {
-        writeLine(
-                "<${token.type}> " +
-                        "${escapeXml(token.value)} " +
-                        "</${token.type}>"
-        )
+    private void writeToken(Map<String, String> token) {
+        writeLine("<${token.type}> ${escapeXml(token.value)} </${token.type}>")
     }
 
     private void writeLine(String line) {
@@ -684,4 +711,3 @@ class Tokenizer {
                 .replace("\"", "&quot;")
     }
 }
-

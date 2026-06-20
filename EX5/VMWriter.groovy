@@ -1,3 +1,4 @@
+
 class VMWriter {
 
     private BufferedWriter writer
@@ -20,11 +21,6 @@ class VMWriter {
         writer.write(command)
         writer.newLine()
     }
-
-    void close() {
-        writer.close()
-    }
-
 
     void writeLabel(String label) {
         writer.write("label ${label}")
@@ -54,5 +50,9 @@ class VMWriter {
     void writeReturn() {
         writer.write("return")
         writer.newLine()
+    }
+
+    void close() {
+        writer.close()
     }
 }
