@@ -1,5 +1,5 @@
-// Rut Kalimi 326081148
-// Isca Sagron 324091214
+// Rut Kalimi
+// Isca Sagron
 // class number - 150060.3.5786
 
 import groovy.transform.Field

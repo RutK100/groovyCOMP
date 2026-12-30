@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" role="img" aria-label="The two shapes drawn by the Jack app: a flower and a traffic light">
+  <rect width="640" height="300" rx="14" fill="#f6f7f4" stroke="#c9cec3"/>
+  <!-- Geometry follows Flower.draw() and TrafficLight.draw() at size 6, orientation 0 -->
+  <g transform="translate(190 118) scale(3.4)" fill="#111">
+    <circle cy="-12" r="6"/><circle cy="12" r="6"/><circle cx="-12" r="6"/><circle cx="12" r="6"/><circle r="6"/>
+    <path d="M0 18V36" stroke="#111" fill="none"/>
+  </g>
+  <g transform="translate(450 138) scale(3.4)" fill="none" stroke="#111">
+    <rect x="-8" y="-25" width="16" height="50"/>
+    <circle cy="-18" r="6" fill="#111" stroke="none"/><circle r="5.5"/><circle cy="18" r="5.5"/>
+  </g>
+  <g font-family="ui-monospace,Consolas,monospace" font-size="15" fill="#333" text-anchor="middle">
+    <text x="190" y="275">Flower.jack</text><text x="450" y="275">TrafficLight.jack</text>
+  </g>
+</svg>
